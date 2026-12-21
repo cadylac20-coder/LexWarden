@@ -1,0 +1,18 @@
+from pydantic_settings import BaseSettings
+
+class Settings(BaseSettings):
+    ENVIRONMENT: str = "development"
+    PORT: int = 8000
+    GEMINI_API_KEY: str
+    PINECONE_API_KEY: str
+    PINECONE_INDEX_NAME: str = "lexwarden-safe-clauses"
+    TURSO_DATABASE_URL: str
+    TURSO_AUTH_TOKEN: str = ""
+    GEMINI_MODEL: str = "gemini-3.8-flash"
+    EMBEDDING_MODEL: str = "gemini-embedding-2"
+
+    class Config:
+        env_file = ".env"
+        extra = "ignore"
+
+settings = Settings()
