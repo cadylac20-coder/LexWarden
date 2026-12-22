@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -8,6 +9,8 @@ from app.db.turso import Database
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+from fastapi import Request
 
 limiter = Limiter(key_func=get_remote_address)
 
@@ -39,6 +42,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Any unexpected crash -> readable JSON (the web page can then show the real reason)
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    logging.getLogger(__name__).exception("Unhandled server error")
+    return JSONResponse(status_code=500, content={"detail": f"Server error: {exc}"})
 
 # Bind Endpoints
 app.include_router(uploads.router, prefix="/api/v1", tags=["Ingestion Pipeline"])
