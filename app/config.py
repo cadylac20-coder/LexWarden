@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     TURSO_DATABASE_URL: str
     TURSO_AUTH_TOKEN: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
+    GEMINI_FALLBACK_MODEL: str = "gemini-2.5-flash"
     EMBEDDING_MODEL: str = "gemini-embedding-2"
 
     class Config:
