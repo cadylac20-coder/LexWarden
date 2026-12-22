@@ -19,9 +19,11 @@ limiter = Limiter(key_func=get_remote_address)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await Database.connect()
-    # Create the Pinecone index + load the safe clauses if needed (runs in a thread)
-    await asyncio.to_thread(seed_service.ensure_seeded)
+    # Create the Pinecone index + load the safe clauses if needed.
+    # Runs in the background so the server starts answering immediately.
+    seed_task = asyncio.create_task(asyncio.to_thread(seed_service.ensure_seeded))
     yield
+    seed_task.cancel()
     await Database.disconnect()
 
 app = FastAPI(
