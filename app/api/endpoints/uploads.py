@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, Request
 from slowapi import Limiter
@@ -13,6 +14,8 @@ router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx"}
+MAX_CLAUSES = 40      # keeps one request fast enough for Render
+CONCURRENCY = 4       # clauses analysed at the same time
 
 def get_vector_service() -> VectorService:
     try:
@@ -59,25 +62,30 @@ async def analyze_contract(
                 detail="No readable legal clauses could be parsed from the document."
             )
 
-        analyzed_clauses = []
-        has_red_flags = False
+        if len(chunks) > MAX_CLAUSES:
+            logger.warning(f"{len(chunks)} clauses found; analysing the first {MAX_CLAUSES}.")
+            chunks = chunks[:MAX_CLAUSES]
 
-        for chunk in chunks:
+        semaphore = asyncio.Semaphore(CONCURRENCY)
+
+        def analyse(chunk: str) -> ClauseReport:
             safe_baseline, similarity_score = vector_service.find_similar_safe_clause(chunk)
             assessment = llm_service.assess_clause_risk(chunk, safe_baseline)
-
-            if assessment.risk_level == "RED":
-                has_red_flags = True
-
-            analyzed_clauses.append(
-                ClauseReport(
-                    scanned_clause=chunk,
-                    risk_level=assessment.risk_level,
-                    explanation=assessment.explanation,
-                    suggested_revision=assessment.suggested_revision,
-                    similarity_score=similarity_score
-                )
+            return ClauseReport(
+                scanned_clause=chunk,
+                risk_level=assessment.risk_level,
+                explanation=assessment.explanation,
+                suggested_revision=assessment.suggested_revision,
+                similarity_score=similarity_score
             )
+
+        async def analyse_limited(chunk: str) -> ClauseReport:
+            async with semaphore:
+                return await asyncio.to_thread(analyse, chunk)
+
+        # Clauses are checked in parallel (order of results is preserved)
+        analyzed_clauses = list(await asyncio.gather(*(analyse_limited(c) for c in chunks)))
+        has_red_flags = any(c.risk_level == "RED" for c in analyzed_clauses)
 
         report_doc = ContractReportDocument(
             filename=filename,
