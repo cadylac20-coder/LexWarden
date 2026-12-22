@@ -1106,7 +1106,17 @@
           body: form,
         });
 
-        const data = await res.json();
+        const raw = await res.text();
+        let data;
+        try { data = JSON.parse(raw); }
+        catch {
+          throw new Error(
+            `The server sent an error page instead of a result (status ${res.status}). ` +
+            (res.status === 502 || res.status === 503 || res.status === 504
+              ? 'It may be starting up or the document took too long - wait a minute and try again, or try a shorter document.'
+              : 'Please try again.')
+          );
+        }
 
         if (!res.ok) {
           throw new Error(data.detail || `Server error ${res.status}`);
@@ -1291,20 +1301,28 @@
     }
 
     // ── API HEALTH CHECK ──
-    async function checkHealth() {
+    async function checkHealth(attempt = 0) {
       const dot = document.getElementById('statusDot');
       const label = document.getElementById('statusLabel');
       try {
-        const res = await fetch(API_BASE.replace('/api/v1', '/healthz'), { signal: AbortSignal.timeout(3000) });
+        // Render's free plan can take up to a minute to wake up, so wait longer
+        const res = await fetch(API_BASE.replace('/api/v1', '/healthz'), { signal: AbortSignal.timeout(20000) });
         if (res.ok) {
           dot.style.background = 'var(--risk-green)';
           dot.style.boxShadow = '0 0 6px var(--risk-green)';
           label.textContent = 'API online';
-        } else throw new Error();
+          return;
+        }
+        throw new Error();
       } catch {
         dot.style.background = 'var(--risk-yellow)';
         dot.style.boxShadow = '0 0 6px var(--risk-yellow)';
-        label.textContent = 'API unreachable';
+        if (attempt < 6) {
+          label.textContent = 'API waking up…';
+          setTimeout(() => checkHealth(attempt + 1), 8000);   // keep trying automatically
+        } else {
+          label.textContent = 'API unreachable';
+        }
       }
     }
 
