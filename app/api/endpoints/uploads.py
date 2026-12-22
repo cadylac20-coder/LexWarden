@@ -15,10 +15,21 @@ limiter = Limiter(key_func=get_remote_address)
 ALLOWED_EXTENSIONS = {".pdf", ".docx"}
 
 def get_vector_service() -> VectorService:
-    return VectorService()
+    try:
+        return VectorService()
+    except Exception as e:
+        logger.exception("Could not initialise Pinecone / embedding service")
+        raise HTTPException(
+            status_code=503,
+            detail=f"Pinecone setup problem (is the index created and seeded, and is PINECONE_INDEX_NAME correct?): {e}",
+        )
 
 def get_llm_service() -> LLMService:
-    return LLMService()
+    try:
+        return LLMService()
+    except Exception as e:
+        logger.exception("Could not initialise Gemini service")
+        raise HTTPException(status_code=503, detail=f"Gemini setup problem: {e}")
 
 @router.post("/analyze-contract", response_model=ContractReportDocument)
 @limiter.limit("10/minute")
