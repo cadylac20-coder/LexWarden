@@ -6,6 +6,8 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from app.api.endpoints import uploads, reports
 from app.db.turso import Database
+from app.services import seed_service
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
@@ -17,6 +19,8 @@ limiter = Limiter(key_func=get_remote_address)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await Database.connect()
+    # Create the Pinecone index + load the safe clauses if needed (runs in a thread)
+    await asyncio.to_thread(seed_service.ensure_seeded)
     yield
     await Database.disconnect()
 
@@ -57,7 +61,9 @@ app.include_router(reports.router, prefix="/api/v1", tags=["Reports"])
 def health_check():
     return {
         "status": "online",
-        "database_connected": Database.connected
+        "database_connected": Database.connected,
+        "vector_store_ready": seed_service.STATUS["ready"],
+        "vector_store_message": seed_service.STATUS["message"],
     }
 
 # Serve the web page from the same server (must stay LAST so API routes win)
