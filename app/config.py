@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     TURSO_AUTH_TOKEN: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
     GEMINI_FALLBACK_MODEL: str = "gemini-2.5-flash"
+    TAVILY_API_KEY: str = ""   # optional: enables references from the approved legal websites
     EMBEDDING_MODEL: str = "gemini-embedding-2"
 
     class Config:
