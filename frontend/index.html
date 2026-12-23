@@ -830,6 +830,62 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
+
+    /* ── Review options (document type / perspective) ── */
+    .review-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 18px 0 4px; }
+    .review-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--text-secondary); font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.03em; }
+    .review-field select { background: var(--surface); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; font-family: inherit; }
+    .review-field select:focus { outline: none; border-color: var(--accent); }
+
+    /* ── Document overview ── */
+    .doc-overview { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; margin-bottom: 24px; }
+    .overview-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+    .overview-type { font-weight: 700; font-size: 16px; color: var(--text-primary); }
+    .overview-for { font-size: 12.5px; color: var(--text-secondary); }
+    .overview-summary { font-size: 14px; line-height: 1.7; color: var(--text-primary); margin: 0 0 14px; }
+    .overview-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    @media (max-width: 640px) { .overview-meta { grid-template-columns: 1fr; } }
+    .overview-text { font-size: 13px; line-height: 1.6; color: var(--text-primary); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+    .term-chip { font-size: 12px; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-glow); border-radius: 6px; padding: 5px 10px; line-height: 1.4; }
+    .missing-box { background: var(--risk-yellow-bg); border: 1px solid rgba(245,166,35,0.35); border-radius: 8px; padding: 12px 16px; }
+    .missing-box ul { margin: 6px 0 0 18px; padding: 0; font-size: 13px; line-height: 1.7; color: var(--text-primary); }
+
+    /* ── Clause card extras ── */
+    .clause-title { font-weight: 600; font-size: 14px; color: var(--text-primary); }
+    .favours-chip { display: inline-block; font-size: 11.5px; border-radius: 4px; padding: 3px 9px; border: 1px solid var(--border); color: var(--text-secondary); background: var(--bg); }
+    .favours-chip.counterparty { color: var(--risk-red); border-color: rgba(230,59,59,0.35); background: var(--risk-red-bg); }
+    .favours-chip.reviewing_party { color: var(--risk-green); border-color: rgba(46,204,113,0.35); background: var(--risk-green-bg); }
+    mark.flagged { background: rgba(245,166,35,0.35); color: inherit; border-radius: 3px; padding: 1px 2px; }
+    .flagged-quote { border-left: 3px solid var(--risk-yellow); padding: 8px 12px; font-size: 13px; color: var(--text-primary); background: var(--risk-yellow-bg); border-radius: 0 6px 6px 0; }
+
+    .results-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn-pdf { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 8px; padding: 8px 16px; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-pdf:hover { filter: brightness(1.1); }
+    .btn-pdf:disabled { opacity: 0.6; cursor: wait; }
+
+    /* ── Who benefits filter ── */
+    .favour-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
+    .favour-filter .ff-title { font-size: 12px; color: var(--text-secondary); font-family: 'IBM Plex Mono', monospace; margin-right: 4px; }
+    .ff-btn { background: var(--surface); color: var(--text-secondary); border: 1px solid var(--border-light); border-radius: 999px; padding: 6px 14px; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+    .ff-btn:hover { border-color: var(--accent); color: var(--text-primary); }
+    .ff-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .favours-chip.party_a { color: var(--accent); border-color: var(--accent-glow); background: var(--accent-dim); }
+    .favours-chip.party_b { color: #B07CFF; border-color: rgba(176,124,255,0.4); background: rgba(176,124,255,0.1); }
+    .ref-list { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.8; }
+    .ref-list a { color: var(--accent); text-decoration: none; }
+    .ref-list a:hover { text-decoration: underline; }
+    .ref-list .ref-domain { color: var(--text-secondary); font-size: 12px; }
+
+    /* ── Contract summary ── */
+    .brief-card { background: var(--surface); border: 1px solid var(--accent-glow); border-left: 4px solid var(--accent); border-radius: 12px; padding: 20px 22px; margin-bottom: 24px; }
+    .brief-card h3 { margin: 0 0 8px; font-size: 15px; color: var(--text-primary); }
+    .brief-text { font-size: 14px; line-height: 1.75; color: var(--text-primary); margin: 0 0 12px; }
+    .glance-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .glance-list li { font-size: 13.5px; line-height: 1.6; color: var(--text-primary); padding-left: 14px; position: relative; }
+    .glance-list li::before { content: '▸'; position: absolute; left: 0; color: var(--accent); }
+    .glance-list strong { color: var(--accent); font-weight: 600; }
+    #resultsSection.summary-only .stats-row, #resultsSection.summary-only #favourFilter, #resultsSection.summary-only #clausesGrid { display: none; }
   </style>
 </head>
 
@@ -895,6 +951,35 @@
           <button class="btn-clear" onclick="clearFile()">✕ Remove</button>
         </div>
 
+        <!-- Review options -->
+        <div class="review-options">
+          <label class="review-field">Document type
+            <select id="docType">
+              <option value="auto">Auto-detect</option>
+              <option value="terms_of_service">Terms of Service</option>
+              <option value="vendor_agreement">Vendor / Service agreement</option>
+              <option value="nda">NDA</option>
+              <option value="other">Other contract</option>
+            </select>
+          </label>
+          <label class="review-field">Reviewing on behalf of
+            <select id="perspective">
+              <option value="auto">Auto (the party that didn't draft it)</option>
+              <option value="customer">Customer / User</option>
+              <option value="provider">Vendor / Service provider</option>
+              <option value="recipient">Receiving party (NDA)</option>
+              <option value="discloser">Disclosing party (NDA)</option>
+            </select>
+          </label>
+          <label class="review-field">What do you need?
+            <select id="outputMode">
+              <option value="review_and_summary">Full review + summary</option>
+              <option value="review">Full review only</option>
+              <option value="summary">Summary only (fastest)</option>
+            </select>
+          </label>
+        </div>
+
         <!-- Analyze button -->
         <button class="btn-analyze" id="btnAnalyze" disabled onclick="runAnalysis()">
           Analyze Contract
@@ -920,7 +1005,7 @@
           </div>
           <div class="scanner-status">
             <strong id="scannerTitle">Scanning document</strong>
-            <span id="scannerSub">Running RAG pipeline against safe clause baselines…</span>
+            <span id="scannerSub">Reading the whole document, then reviewing each clause for this contract type…</span>
           </div>
         </div>
 
@@ -933,10 +1018,15 @@
             <div class="results-title" id="resultsFilename">Report</div>
             <div class="results-meta" id="resultsMeta"></div>
           </div>
-          <button class="btn-clear" onclick="resetAll()">✕ New analysis</button>
+          <div class="results-actions">
+            <button class="btn-pdf" id="btnPdf" onclick="downloadPdf()">⬇ Download PDF</button>
+            <button class="btn-clear" onclick="resetAll()">✕ New analysis</button>
+          </div>
         </div>
 
         <div id="overallBadge"></div>
+        <div id="briefSummary"></div>
+        <div id="docOverview"></div>
 
         <div class="stats-row">
           <div class="stat-card stat-red">
@@ -953,6 +1043,7 @@
           </div>
         </div>
 
+        <div class="favour-filter" id="favourFilter"></div>
         <div class="clauses-grid" id="clausesGrid"></div>
       </div>
 
@@ -1099,6 +1190,9 @@
 
       const form = new FormData();
       form.append('file', selectedFile);
+      form.append('doc_type', document.getElementById('docType').value);
+      form.append('perspective', document.getElementById('perspective').value);
+      form.append('output', document.getElementById('outputMode').value);
 
       try {
         const res = await fetch(`${API_BASE}/analyze-contract`, {
@@ -1134,35 +1228,46 @@
 
     // ── RENDER RESULTS ──
     function renderResults(data) {
+      currentReport = data;
       const clauses = data.clauses_analyzed || [];
       const red    = clauses.filter(c => c.risk_level === 'RED').length;
       const yellow = clauses.filter(c => c.risk_level === 'YELLOW').length;
       const green  = clauses.filter(c => c.risk_level === 'GREEN').length;
       const isRisky = data.overall_status?.includes('RED') || red > 0;
+      const summaryOnly = data.overall_status === 'SUMMARY ONLY';
+      document.getElementById('resultsSection').classList.toggle('summary-only', summaryOnly);
 
       document.getElementById('resultsFilename').textContent = data.filename || 'Analysis Report';
-      document.getElementById('resultsMeta').textContent =
-        `${clauses.length} clause${clauses.length !== 1 ? 's' : ''} analyzed · ${new Date().toLocaleString()}`;
+      document.getElementById('resultsMeta').textContent = summaryOnly
+        ? `Summary only · ${new Date().toLocaleString()}`
+        : `${clauses.length} clause${clauses.length !== 1 ? 's' : ''} analyzed · ${new Date().toLocaleString()}`;
 
       document.getElementById('countRed').textContent    = red;
       document.getElementById('countYellow').textContent = yellow;
       document.getElementById('countGreen').textContent  = green;
 
       const badge = document.getElementById('overallBadge');
-      badge.innerHTML = isRisky
+      badge.innerHTML = summaryOnly
+        ? `<div class="overall-badge compliant">📄 SUMMARY ONLY - run a full review for clause ratings</div>`
+        : isRisky
         ? `<div class="overall-badge risky">🚨 ${data.overall_status || 'RISKY'}</div>`
         : `<div class="overall-badge compliant">✅ ${data.overall_status || 'COMPLIANT'}</div>`;
+
+      renderBrief(data);
+
+      renderOverview(data);
+      renderFavourFilter(data);
 
       const grid = document.getElementById('clausesGrid');
       grid.innerHTML = '';
 
-      if (clauses.length === 0) {
+      if (clauses.length === 0 && !summaryOnly) {
         grid.innerHTML = `<div class="empty-state">
           <div class="empty-state-icon">🔍</div>
           <div class="empty-state-title">No clauses found</div>
           <div class="empty-state-sub">The document may be empty or unreadable.</div>
         </div>`;
-      } else {
+      } else if (clauses.length > 0) {
         // Sort: RED first, then YELLOW, then GREEN
         const sorted = [...clauses].sort((a, b) => {
           const order = { RED: 0, YELLOW: 1, GREEN: 2 };
@@ -1176,22 +1281,115 @@
       document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    // ── CONTRACT SUMMARY ──
+    function renderBrief(data) {
+      const el = document.getElementById('briefSummary');
+      if (!data.brief_summary) { el.innerHTML = ''; return; }
+      const items = (data.at_a_glance || []).map(line => {
+        const i = String(line).indexOf(':');
+        return (i > 0 && i <= 45)
+          ? `<li><strong>${escHtml(line.slice(0, i))}:</strong>${escHtml(line.slice(i + 1))}</li>`
+          : `<li>${escHtml(line)}</li>`;
+      }).join('');
+      el.innerHTML = `
+        <div class="brief-card">
+          <h3>📄 Summary of the contract</h3>
+          <p class="brief-text">${escHtml(data.brief_summary)}</p>
+          ${items ? `<ul class="glance-list">${items}</ul>` : ''}
+        </div>`;
+    }
+
+    // ── WHO BENEFITS FILTER ──
+    function renderFavourFilter(data) {
+      const bar = document.getElementById('favourFilter');
+      const clauses = data.clauses_analyzed || [];
+      if (!data.party_a || !data.party_b || !clauses.some(c => c.favours)) { bar.innerHTML = ''; return; }
+      const count = k => clauses.filter(c => c.favours === k).length;
+      const options = [
+        ['all', `All (${clauses.length})`],
+        ['party_a', `Favour ${data.party_a} (${count('party_a')})`],
+        ['party_b', `Favour ${data.party_b} (${count('party_b')})`],
+        ['balanced', `Balanced (${count('balanced')})`],
+      ];
+      bar.innerHTML = '<span class="ff-title">WHO BENEFITS?</span>' + options.map(([k, label], i) =>
+        `<button class="ff-btn${i === 0 ? ' active' : ''}" data-filter="${k}">${escHtml(label)}</button>`).join('');
+      bar.querySelectorAll('.ff-btn').forEach(btn => btn.addEventListener('click', () => {
+        bar.querySelectorAll('.ff-btn').forEach(b => b.classList.toggle('active', b === btn));
+        const k = btn.dataset.filter;
+        document.querySelectorAll('#clausesGrid .clause-card').forEach(card => {
+          card.style.display = (k === 'all' || card.dataset.favours === k) ? '' : 'none';
+        });
+      }));
+    }
+
+    function renderOverview(data) {
+      const el = document.getElementById('docOverview');
+      if (!data.summary && !data.doc_type_label) { el.innerHTML = ''; return; }
+      const parties = (data.parties || []).map(escHtml).join(' · ');
+      const chips = (data.key_terms || []).map(t => `<span class="term-chip">${escHtml(t)}</span>`).join('');
+      const missing = data.missing_protections || [];
+      el.innerHTML = `
+        <div class="doc-overview">
+          <div class="overview-top">
+            <span class="overview-type">${escHtml(data.doc_type_label || 'Contract')}</span>
+            ${data.reviewing_as ? `<span class="overview-for">Reviewed from the side of: <strong>${escHtml(data.reviewing_as)}</strong></span>` : ''}
+          </div>
+          ${data.summary ? `<p class="overview-summary">${escHtml(data.summary)}</p>` : ''}
+          <div class="overview-meta">
+            ${parties ? `<div><div class="detail-label">Parties</div><div class="overview-text">${parties}</div></div>` : ''}
+            ${data.governing_law ? `<div><div class="detail-label">Governing law &amp; disputes</div><div class="overview-text">${escHtml(data.governing_law)}</div></div>` : ''}
+          </div>
+          ${chips ? `<div class="detail-label">Key terms</div><div class="chip-row">${chips}</div>` : ''}
+          ${missing.length ? `<div class="missing-box"><div class="detail-label">Protections missing from this document</div><ul>${missing.map(m => `<li>${escHtml(m)}</li>`).join('')}</ul></div>` : ''}
+        </div>`;
+    }
+
     function renderClauseCard(clause, idx, container) {
       const preview = (clause.scanned_clause || '').substring(0, 80) + '…';
       const simScore = clause.similarity_score != null
-        ? `<span class="similarity-chip" title="Cosine similarity vs. safe baseline">sim ${(clause.similarity_score * 100).toFixed(0)}%</span>`
+        ? `<span class="similarity-chip" title="Cosine similarity vs. generic reference clause">ref ${(clause.similarity_score * 100).toFixed(0)}%</span>`
         : '';
 
       const riskIcons = { RED: '🔴', YELLOW: '🟡', GREEN: '🟢' };
       const icon = riskIcons[clause.risk_level] || '⚪';
+      const headline = clause.issue_title
+        ? `<span class="clause-title">${escHtml(clause.issue_title)}</span>`
+        : `<span class="clause-preview">${escHtml(preview)}</span>`;
+
+      // Highlight the exact wording the AI flagged (if it can be found in the clause)
+      let clauseHtml = escHtml(clause.scanned_clause || '—');
+      let flaggedBlock = '';
+      const flagged = (clause.problematic_text || '').trim();
+      if (flagged) {
+        const f = escHtml(flagged);
+        if (clauseHtml.includes(f)) clauseHtml = clauseHtml.replace(f, `<mark class="flagged">${f}</mark>`);
+        else flaggedBlock = `<div class="detail-section"><div class="detail-label">Flagged wording</div><div class="flagged-quote">${f}</div></div>`;
+      }
+
+      const favoursLabels = { counterparty: 'Favours the other party', reviewing_party: 'Favours your side', balanced: 'Balanced' };
+      const rep = currentReport || {};
+      let favKey = clause.who_it_favours || '', favText = favoursLabels[clause.who_it_favours] || '';
+      if (clause.favours === 'party_a' && rep.party_a) { favKey = 'party_a'; favText = 'Favours ' + rep.party_a; }
+      else if (clause.favours === 'party_b' && rep.party_b) { favKey = 'party_b'; favText = 'Favours ' + rep.party_b; }
+      else if (clause.favours === 'balanced') { favKey = 'balanced'; favText = 'Balanced'; }
+      const favours = favText
+        ? `<div class="detail-section"><span class="favours-chip ${escHtml(favKey)}">⚖ ${escHtml(favText)}</span></div>`
+        : '';
+      const refs = (clause.references || []).filter(r => /^https?:\/\//.test(r.url || ''));
+      const refsHtml = refs.length ? `
+          <div class="detail-section">
+            <div class="detail-label">Sources consulted (approved list)</div>
+            <ul class="ref-list">${refs.map(r => `<li><a href="${escHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escHtml(r.title)}</a> <span class="ref-domain">${escHtml(r.domain || '')}</span></li>`).join('')}</ul>
+          </div>` : '';
 
       const card = document.createElement('div');
       card.className = `clause-card risk-${escHtml(clause.risk_level)}`;
+      card.dataset.favours = clause.favours || '';
       card.innerHTML = `
         <div class="clause-card-header" onclick="toggleCard(this.parentElement)" role="button" tabindex="0" aria-expanded="false">
           <div class="clause-left">
             <span class="risk-badge ${clause.risk_level}">${icon} ${clause.risk_level}</span>
-            <span class="clause-preview">${escHtml(preview)}</span>
+            ${headline}
           </div>
           <div class="clause-right">
             ${simScore}
@@ -1199,19 +1397,27 @@
           </div>
         </div>
         <div class="clause-detail">
+          ${favours}
           <div class="detail-section">
             <div class="detail-label">Scanned clause</div>
-            <div class="scanned-text">${escHtml(clause.scanned_clause || '—')}</div>
+            <div class="scanned-text">${clauseHtml}</div>
           </div>
+          ${flaggedBlock}
           <div class="detail-section">
-            <div class="detail-label">Risk analysis</div>
+            <div class="detail-label">Why it matters in this document</div>
             <p class="detail-text">${escHtml(clause.explanation || '—')}</p>
           </div>
-          ${clause.risk_level !== 'GREEN' ? `
+          ${clause.practical_impact ? `
+          <div class="detail-section">
+            <div class="detail-label">Practical impact</div>
+            <p class="detail-text">${escHtml(clause.practical_impact)}</p>
+          </div>` : ''}
+          ${clause.risk_level !== 'GREEN' && clause.suggested_revision ? `
           <div class="detail-section">
             <div class="detail-label">Suggested revision</div>
-            <div class="revision-text">${escHtml(clause.suggested_revision || '—')}</div>
+            <div class="revision-text">${escHtml(clause.suggested_revision)}</div>
           </div>` : ''}
+          ${refsHtml}
         </div>
       `;
 
@@ -1226,6 +1432,43 @@
       card.classList.toggle('expanded');
       const header = card.querySelector('.clause-card-header');
       header.setAttribute('aria-expanded', card.classList.contains('expanded'));
+    }
+
+    // ── PDF EXPORT ──
+    let currentReport = null;
+
+    async function downloadPdf() {
+      if (!currentReport) return;
+      const btn = document.getElementById('btnPdf');
+      const label = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Preparing PDF…';
+      try {
+        const res = await fetch(`${API_BASE}/export-pdf`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(currentReport),
+        });
+        if (!res.ok) {
+          let msg = `status ${res.status}`;
+          try { const d = (await res.json()).detail; if (typeof d === 'string') msg = d; } catch {}
+          throw new Error(msg);
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (currentReport.filename || 'contract').replace(/\.[^.]+$/, '') + '-LexWarden-review.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      } catch (err) {
+        alert(`Could not create the PDF: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = label;
+      }
     }
 
     // ── HISTORY (localStorage) ──
