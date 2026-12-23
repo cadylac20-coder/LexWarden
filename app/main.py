@@ -6,7 +6,7 @@ from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from app.api.endpoints import uploads, reports
 from app.db.turso import Database
-from app.services import seed_service
+from app.services import seed_service, reference_service
 import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,7 +21,11 @@ async def lifespan(app: FastAPI):
     await Database.connect()
     # Create the Pinecone index + load the safe clauses if needed.
     # Runs in the background so the server starts answering immediately.
-    seed_task = asyncio.create_task(asyncio.to_thread(seed_service.ensure_seeded))
+    async def startup_tasks():
+        await asyncio.to_thread(seed_service.ensure_seeded)
+        await reference_service.prefetch_all()   # approved-website references (skipped if not set up)
+
+    seed_task = asyncio.create_task(startup_tasks())
     yield
     seed_task.cancel()
     await Database.disconnect()
@@ -66,6 +70,7 @@ def health_check():
         "database_connected": Database.connected,
         "vector_store_ready": seed_service.STATUS["ready"],
         "vector_store_message": seed_service.STATUS["message"],
+        "references": reference_service.STATUS,
     }
 
 # Serve the web page from the same server (must stay LAST so API routes win)
