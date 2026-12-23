@@ -1,10 +1,12 @@
+import asyncio
 import logging
 from typing import List
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 
 from app.db.turso import Database
 from app.db.models import ContractReportDocument
+from app.services.pdf_service import build_report_pdf
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -52,3 +54,21 @@ async def delete_report(report_id: str):
     except Exception as e:
         logger.exception(f"Failed to delete report {report_id}")
         raise HTTPException(status_code=500, detail=f"Delete failed: {str(e)}")
+
+
+@router.post("/export-pdf")
+async def export_pdf(report: ContractReportDocument):
+    """Turn a report (sent by the page, new or from History) into a downloadable PDF."""
+    if len(report.clauses_analyzed) > 200:
+        raise HTTPException(status_code=413, detail="Report is too large to export.")
+    try:
+        data = report.model_dump(mode="json")
+        pdf_bytes = await asyncio.to_thread(build_report_pdf, data)
+    except Exception as e:
+        logger.exception("PDF export failed")
+        raise HTTPException(status_code=500, detail=f"PDF export failed: {e}")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="LexWarden-review.pdf"'},
+    )
