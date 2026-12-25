@@ -1,11 +1,13 @@
 import asyncio
 import logging
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from app.api.deps import get_current_user, require_user
+from app.config import settings
+from app.db.models import ContractReportDocument, ReportSummary
 from app.db.turso import Database
-from app.db.models import ContractReportDocument
 from app.services.pdf_service import build_report_pdf
 
 logger = logging.getLogger(__name__)
@@ -17,24 +19,25 @@ def _require_db():
         raise HTTPException(status_code=503, detail="Database subsystem offline.")
 
 
-@router.get("/reports", response_model=List[ContractReportDocument])
-async def list_reports():
+@router.get("/reports", response_model=List[ReportSummary])
+async def list_reports(user_id: str = Depends(require_user)):
+    """The logged-in user's own reviews (newest first)."""
     _require_db()
     try:
-        rows = await Database.list_reports(limit=100)
-        return [ContractReportDocument(**r) for r in rows]
+        rows = await Database.list_reports(user_id, limit=100)
+        return [ReportSummary(**r) for r in rows]
     except Exception as e:
         logger.exception("Failed to fetch reports list")
         raise HTTPException(status_code=500, detail=f"Failed to fetch reports: {str(e)}")
 
 
 @router.get("/reports/{report_id}", response_model=ContractReportDocument)
-async def get_report(report_id: str):
+async def get_report(report_id: str, user_id: str = Depends(require_user)):
     _require_db()
     try:
-        doc = await Database.get_report(report_id)
+        doc = await Database.get_report(report_id, user_id)
         if not doc:
-            raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found.")
+            raise HTTPException(status_code=404, detail="Report not found.")
         return ContractReportDocument(**doc)
     except HTTPException:
         raise
@@ -44,11 +47,11 @@ async def get_report(report_id: str):
 
 
 @router.delete("/reports/{report_id}", status_code=204)
-async def delete_report(report_id: str):
+async def delete_report(report_id: str, user_id: str = Depends(require_user)):
     _require_db()
     try:
-        if not await Database.delete_report(report_id):
-            raise HTTPException(status_code=404, detail=f"Report '{report_id}' not found.")
+        if not await Database.delete_report(report_id, user_id):
+            raise HTTPException(status_code=404, detail="Report not found.")
     except HTTPException:
         raise
     except Exception as e:
@@ -57,8 +60,10 @@ async def delete_report(report_id: str):
 
 
 @router.post("/export-pdf")
-async def export_pdf(report: ContractReportDocument):
+async def export_pdf(request: Request, report: ContractReportDocument):
     """Turn a report (sent by the page, new or from History) into a downloadable PDF."""
+    if settings.REQUIRE_LOGIN and not await get_current_user(request):
+        raise HTTPException(status_code=401, detail="Please log in to do that.")
     if len(report.clauses_analyzed) > 200:
         raise HTTPException(status_code=413, detail="Report is too large to export.")
     try:
