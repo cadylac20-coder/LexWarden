@@ -18,7 +18,7 @@ LexWarden reads a contract (PDF or Word), works out what kind of document it is 
 | **Approved legal sources** | Looks up reference material **only on websites you approve** (no general web search) and cites the sources it used on each clause. |
 | **Brief contract summary** | A neutral plain-English summary plus an "at a glance" list (purpose, obligations, money, duration, ending the contract, disputes). A **summary-only** mode is available for a quick read. |
 | **PDF export** | Download a formatted report with the summary, overview, every clause, highlighted wording, revisions and sources. Works for new analyses and for reports reopened from History. |
-| **History** | The last 20 reviews are kept in the browser; every report is also saved in Turso. |
+| **Accounts and History** | Optional login with a user id and password. Logged-in users get every review saved to their account, visible only to them, and can reopen, delete or export them from any device. Guests can still use the tool; their last 20 reviews stay in their own browser. |
 
 ---
 
@@ -35,7 +35,7 @@ FastAPI backend
    │      └─ in parallel: Pinecone lookup of the closest generic safe clause for each clause
    ├─ 4. Load reference sources  approved websites only, via Tavily (cached in Turso for 7 days)
    ├─ 5. Review each clause      Gemini, with the profile, the checklist and the sources
-   └─ 6. Save the report         Turso (libSQL)
+   └─ 6. Save the report         Turso (libSQL), under the logged-in user's account (guests are not saved)
 ```
 
 Two safeguards worth knowing about:
@@ -70,7 +70,9 @@ LexWarden/
 │   ├── config.py                   # Settings read from environment variables
 │   ├── api/endpoints/
 │   │   ├── uploads.py              # POST /analyze-contract (the review pipeline)
-│   │   └── reports.py              # Saved reports and POST /export-pdf
+│   │   ├── reports.py              # A user's saved reports and POST /export-pdf
+│   │   └── auth.py                 # Sign up, log in, log out, delete account
+│   ├── api/deps.py                 # Who is making this request? (login cookie check)
 │   ├── data/
 │   │   ├── playbooks.py            # ✏️ Review checklists per document type (edit me)
 │   │   ├── sources.py              # ✏️ Approved websites for references (edit me)
@@ -83,6 +85,7 @@ LexWarden/
 │       ├── vector_service.py       # Embeddings and Pinecone lookup
 │       ├── seed_service.py         # Creates and fills the Pinecone index on startup
 │       ├── reference_service.py    # Approved-website lookup and caching
+│       ├── auth_service.py         # Password hashing and session tokens
 │       ├── ocr_service.py          # Text extraction and clause splitting
 │       └── pdf_service.py          # PDF report builder
 ├── frontend/index.html             # The whole web UI
@@ -125,6 +128,9 @@ Copy `.env.example` to `.env` (local use) or enter these as environment variable
 | `TURSO_DATABASE_URL` | Yes | Looks like `libsql://your-db-name-yourname.turso.io` |
 | `TURSO_AUTH_TOKEN` | Yes | Turso database token |
 | `TAVILY_API_KEY` | No | Turns on the approved-websites search |
+| `REQUIRE_LOGIN` | No | `true` = nobody can analyse or export without logging in (default `false`: guests allowed) |
+| `INVITE_CODE` | No | If set, creating an account requires this code. Share it only with people who should have access. |
+| `SESSION_DAYS` | No | How long a login lasts (default `30`) |
 | `PINECONE_INDEX_NAME` | No | Default `lexwarden-safe-clauses` |
 | `GEMINI_MODEL` | No | Main Gemini model (use a model name your account supports) |
 | `GEMINI_FALLBACK_MODEL` | No | Backup model used when the main one is busy (default `gemini-2.5-flash`) |
@@ -199,6 +205,42 @@ The page and the API share one address, so no CORS or address changes are needed
 
 ---
 
+## Accounts and login
+
+Login is optional by default. It gives each person a private History that follows them across devices.
+
+| | Guest (not logged in) | Logged in |
+|---|---|---|
+| Analyse documents, download PDFs | Yes | Yes |
+| Where reviews are kept | Only in that browser (last 20) | In the database, under the account |
+| Who can see them | Whoever uses that browser | Only that account |
+
+**How it works**
+
+- Create an account on the page with a **user id** (3 to 32 letters, numbers, `.`, `-` or `_`; not case sensitive) and a **password** (8 to 128 characters).
+- The History tab lists the account's saved reviews. Click one to reopen it, use the 🗑 button to delete it, or use **Delete my account** to remove the account and every saved review.
+- Each review is private to its owner. Other users cannot list, open or delete it, even if they know its id.
+
+**Security measures**
+
+- Passwords are never stored. Only a salted `scrypt` hash is kept.
+- The login is a random token in an `HttpOnly`, `SameSite=Lax` cookie (also `Secure` on https). The database stores only a hash of the token, so logging out or deleting an account ends access immediately.
+- After 5 wrong passwords an account is locked for 10 minutes. A wrong user id and a wrong password give the same message.
+- For a firm: set `REQUIRE_LOGIN=true` and an `INVITE_CODE` so only people you invite can sign up and use the tool.
+
+**Things to know**
+
+- There is **no password reset by email**. An administrator can remove a forgotten account directly in the database. Run all three statements together, otherwise a new account with the same user id would inherit the old reviews:
+  ```sql
+  DELETE FROM reports  WHERE user_id = 'alice';
+  DELETE FROM sessions WHERE user_id = 'alice';
+  DELETE FROM users    WHERE user_id = 'alice';
+  ```
+- Reviews saved **before** accounts existed have no owner and cannot be opened by anyone. To remove them: `DELETE FROM reports WHERE user_id IS NULL;`
+- There is no two-factor login and no sharing between accounts. Anyone with database access can read saved reviews, so protect your Turso credentials.
+
+---
+
 ## Customising it for your firm
 
 ### Review checklists: `app/data/playbooks.py`
@@ -232,10 +274,15 @@ Interactive documentation is available at `/docs` when the app is running.
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `POST` | `/api/v1/analyze-contract` | Upload a file (`file`) with optional form fields `doc_type`, `perspective` and `output` (`review_and_summary`, `review` or `summary`). Returns the report. |
-| `GET` | `/api/v1/reports` | List saved reports (latest 100). |
-| `GET` | `/api/v1/reports/{id}` | Fetch one report. |
-| `DELETE` | `/api/v1/reports/{id}` | Delete a report. |
-| `POST` | `/api/v1/export-pdf` | Send a report as JSON, receive a PDF. |
+| `GET` | `/api/v1/reports` | The logged-in user's saved reviews (latest 100, as short summaries). Login required. |
+| `GET` | `/api/v1/reports/{id}` | Open one of your own reviews. Login required. |
+| `DELETE` | `/api/v1/reports/{id}` | Delete one of your own reviews. Login required. |
+| `POST` | `/api/v1/export-pdf` | Send a report as JSON, receive a PDF (login required only if `REQUIRE_LOGIN=true`). |
+| `GET` | `/api/v1/auth/me` | Who is logged in, plus what the login screen needs. |
+| `POST` | `/api/v1/auth/register` | Create an account (`user_id`, `password`, optional `invite_code`) and log in. |
+| `POST` | `/api/v1/auth/login` | Log in with `user_id` and `password`. |
+| `POST` | `/api/v1/auth/logout` | Log out. |
+| `POST` | `/api/v1/auth/delete-account` | Delete the account and all its reviews (needs the password). |
 | `GET` | `/healthz` | Health of the database, vector store and reference sources. |
 
 ---
@@ -245,7 +292,8 @@ Interactive documentation is available at `/docs` when the app is running.
 - **Contract text is sent to Google Gemini** for analysis. Check Google's current terms for the plan you use. For confidential client contracts, use a plan whose data terms allow it.
 - **Pinecone** stores the 12 generic safe clauses. For each clause reviewed it receives a numeric embedding vector for lookup, not the clause text.
 - **Tavily** receives only fixed topic phrases from the checklists, for example *"Limitation of liability - Vendor / Services / Supply agreement standard contract clause"*. No contract text is ever sent to the search service, and results are limited to the approved domains.
-- **Turso** stores each finished report, which includes clause text and the analysis. The browser also keeps the last 20 reports in local storage. Delete reports you do not want kept (`DELETE /api/v1/reports/{id}`), and treat the database as confidential.
+- **Turso** stores user accounts (password hashes only) and, for logged-in users, each finished report, which includes clause text and the analysis. Reports are readable only by their owner through the app, but anyone with access to the database itself can read them, so treat the database as confidential. Reviews run by guests are **not** saved on the server.
+- The browser keeps the last 20 reviews of a **guest** in local storage. On a shared computer, log in and use your account instead, and log out when you finish.
 - The app does not learn from, or train on, the documents you upload.
 
 ---
@@ -256,6 +304,7 @@ Interactive documentation is available at `/docs` when the app is running.
 - It does not cite statutes or case law, by design, to avoid invented citations.
 - Only the first 40 clauses of a very long document are reviewed. The summary reads up to about 35 to 40 pages and notes when a document was cut short.
 - Reference sources depend on what the approved websites make available and on the search service. Excerpts may not match your jurisdiction, so check each cited source.
+- Accounts have no password-reset email, no two-factor login and no sharing between users.
 - The PDF uses a standard font. Emoji and non-Latin scripts appear as `?`.
 - Scanned documents need OCR and are slower and less accurate than text-based files.
 
@@ -272,7 +321,10 @@ Interactive documentation is available at `/docs` when the app is running.
 | `model not found` | Set `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL` or `EMBEDDING_MODEL` to names your account supports. If you change `EMBEDDING_MODEL`, re-seed the index. |
 | "API waking up…" then "API unreachable" | Render's free plan is asleep or redeploying. Open `/healthz`, wait up to a minute, and try again. If it never loads, check the Render logs. |
 | Page shows `Unexpected token '<' ... is not valid JSON` | An error page came back instead of the result (usually a gateway timeout or a restart). Wait for the deploy to finish and retry with a shorter document. |
-| `database_connected: false` | Check `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. |
+| `database_connected: false` | Check `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Accounts also stop working (the Log in button is hidden) while the database is offline. |
+| "Too many failed attempts. Try again in N minutes" | The account was locked after 5 wrong passwords. Wait for the time shown. |
+| Logged out again straight after logging in | The browser is blocking cookies for the site, or the login expired (`SESSION_DAYS`). Allow cookies and log in again. |
+| "A valid invite code is required" | `INVITE_CODE` is set. Ask whoever runs the service for the code. |
 | `references` shows `off` | `TAVILY_API_KEY` is not set. The review still works, without sources. |
 | `references` says searches returned nothing | Check the Tavily key and that the domains in `sources.py` are spelled correctly. |
 
