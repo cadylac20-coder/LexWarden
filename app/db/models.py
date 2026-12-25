@@ -22,6 +22,22 @@ class ClauseReport(BaseModel):
     favours: Optional[str] = None   # party_a / party_b / balanced
     references: List[Reference] = Field(default_factory=list)
 
+class ReportSummary(BaseModel):
+    """One line of a user's History list (the full report is fetched when opened)."""
+    id: Optional[str] = Field(None, alias="_id")
+    filename: str
+    uploaded_at: str
+    overall_status: str
+    doc_type_label: Optional[str] = None
+    clause_count: int = 0
+    red: int = 0
+    yellow: int = 0
+    green: int = 0
+
+    class Config:
+        populate_by_name = True
+
+
 class ContractReportDocument(BaseModel):
     id: Optional[str] = Field(None, alias="_id", description="Report ID (random hex string).")
     filename: str
