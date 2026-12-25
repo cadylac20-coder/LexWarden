@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     TURSO_AUTH_TOKEN: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
     GEMINI_FALLBACK_MODEL: str = "gemini-2.5-flash"
+    REQUIRE_LOGIN: bool = False      # True = nobody can analyse documents without logging in
+    INVITE_CODE: str = ""            # if set, creating an account needs this code
+    SESSION_DAYS: int = 30           # how long a login lasts
     TAVILY_API_KEY: str = ""   # optional: enables references from the approved legal websites
     EMBEDDING_MODEL: str = "gemini-embedding-2"
 
