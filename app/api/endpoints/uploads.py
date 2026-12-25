@@ -6,6 +6,8 @@ from slowapi.util import get_remote_address
 from app.services.ocr_service import OCRService
 from app.services.vector_service import VectorService
 from app.services.llm_service import LLMService, NON_SUBSTANTIVE, MAX_PROFILE_CHARS
+from app.api.deps import get_current_user
+from app.config import settings
 from app.services import reference_service
 from app.data.playbooks import PLAYBOOKS
 from app.db.turso import Database
@@ -62,11 +64,14 @@ def _profile_fields(profile, raw_text: str) -> dict:
     )
 
 
-async def _save_report(report_doc: ContractReportDocument):
+async def _save_report(report_doc: ContractReportDocument, user_id):
+    """Only logged-in users get their reviews saved. Guests keep results in their own browser only."""
+    if not user_id:
+        return
     if Database.connected:
         try:
             payload = report_doc.model_dump(exclude_none=True)
-            report_doc.id = await Database.insert_report(payload)
+            report_doc.id = await Database.insert_report(payload, user_id)
         except Exception as db_err:
             logger.warning(f"Report analysed but could not be saved: {db_err}")
     else:
@@ -84,6 +89,9 @@ async def analyze_contract(
     vector_service: VectorService = Depends(get_vector_service),
     llm_service: LLMService = Depends(get_llm_service),
 ):
+    user_id = await get_current_user(request)
+    if settings.REQUIRE_LOGIN and not user_id:
+        raise HTTPException(status_code=401, detail="Please log in to analyse documents.")
     filename = file.filename or ""
     doc_type = doc_type if doc_type in VALID_DOC_TYPES else "auto"
     perspective = perspective if perspective in VALID_PERSPECTIVES else "auto"
@@ -110,7 +118,7 @@ async def analyze_contract(
                 filename=filename, overall_status="SUMMARY ONLY", clauses_analyzed=[],
                 **_profile_fields(profile, raw_text),
             )
-            await _save_report(report_doc)
+            await _save_report(report_doc, user_id)
             return report_doc
 
         chunks = OCRService.chunk_text(raw_text)
@@ -192,7 +200,7 @@ async def analyze_contract(
             clauses_analyzed=analyzed_clauses,
             **_profile_fields(profile, raw_text),
         )
-        await _save_report(report_doc)
+        await _save_report(report_doc, user_id)
 
         return report_doc
 
