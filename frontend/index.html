@@ -849,6 +849,7 @@
     .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
     .term-chip { font-size: 12px; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-glow); border-radius: 6px; padding: 5px 10px; line-height: 1.4; }
     .missing-box { background: var(--risk-yellow-bg); border: 1px solid rgba(245,166,35,0.35); border-radius: 8px; padding: 12px 16px; }
+    .notice-box { background: var(--risk-yellow-bg); border: 1px solid rgba(245,166,35,0.45); border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; font-size: 13.5px; line-height: 1.6; color: var(--text-primary); }
     .missing-box ul { margin: 6px 0 0 18px; padding: 0; font-size: 13px; line-height: 1.7; color: var(--text-primary); }
 
     /* ── Clause card extras ── */
@@ -1384,11 +1385,12 @@
 
     function renderOverview(data) {
       const el = document.getElementById('docOverview');
-      if (!data.summary && !data.doc_type_label) { el.innerHTML = ''; return; }
+      const notice = data.notice ? `<div class="notice-box">⚠ ${escHtml(data.notice)}</div>` : '';
+      if (!data.summary && !data.doc_type_label) { el.innerHTML = notice; return; }
       const parties = (data.parties || []).map(escHtml).join(' · ');
       const chips = (data.key_terms || []).map(t => `<span class="term-chip">${escHtml(t)}</span>`).join('');
       const missing = data.missing_protections || [];
-      el.innerHTML = `
+      el.innerHTML = notice + `
         <div class="doc-overview">
           <div class="overview-top">
             <span class="overview-type">${escHtml(data.doc_type_label || 'Contract')}</span>
@@ -1596,8 +1598,8 @@
       document.getElementById('authPass').autocomplete = isRegister ? 'new-password' : 'current-password';
       document.getElementById('authSubmit').textContent = isDelete ? 'Delete everything' : isRegister ? 'Create account' : 'Log in';
       document.getElementById('authNote').textContent = isRegister
-        ? 'Your reviews are stored in this service\'s database under your account. Use a password you do not use anywhere else.'
-        : isDelete ? '' : 'Reviews you run while logged in are saved to your History. Only you can see them.';
+        ? 'Your reviews are stored in this service\'s database under your account. The service administrator can open stored reviews and see sign-in records (time, IP address and browser) for support and security. Use a password you do not use anywhere else.'
+        : isDelete ? '' : 'Reviews you run while logged in are saved to your History. They are visible to you and to the service administrator.';
       document.getElementById('authError').textContent = '';
     }
 
@@ -1728,7 +1730,7 @@
         }
         if (!res.ok) throw new Error();
         const items = await res.json();
-        const banner = `<div class="history-banner"><span>✅ Saved to your account <strong>${escHtml(authState.user_id)}</strong>. Only you can see these reviews.</span><button class="btn-link" onclick="openAuth('delete')">Delete my account</button></div>`;
+        const banner = `<div class="history-banner"><span>✅ Saved to your account <strong>${escHtml(authState.user_id)}</strong>. Visible to you and to the service administrator.</span><button class="btn-link" onclick="openAuth('delete')">Delete my account</button></div>`;
         if (items.length === 0) {
           list.innerHTML = banner + emptyHistory('No saved reviews yet', 'Reviews you run while logged in are saved here automatically.');
           return;
