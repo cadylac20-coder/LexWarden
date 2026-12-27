@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from slowapi import Limiter
 
 from app.api.deps import COOKIE_NAME, get_current_user, require_user
+from app.api.events import client_ip, record_login_event
 from app.config import settings
 from app.db.turso import Database
 from app.services import auth_service as auth
@@ -17,12 +18,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _client_key(request: Request) -> str:
-    """Best guess of the visitor's address (behind Render's proxy the last forwarded entry is the real client)."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[-1].strip()
-    return request.client.host if request.client else "unknown"
+_client_key = client_ip
 
 
 # Generous per-address limits. The real brute-force protection is the per-account lock-out below.
@@ -87,12 +83,15 @@ async def register(request: Request, response: Response, body: AuthBody):
         raise HTTPException(status_code=400, detail=problem)
 
     user_id = auth.normalise_user_id(body.user_id)
+    if settings.ADMIN_USER.strip() and user_id == auth.normalise_user_id(settings.ADMIN_USER):
+        raise HTTPException(status_code=409, detail="That user id is already taken.")   # reserved for the admin
     password_hash = await asyncio.to_thread(auth.hash_password, body.password)
     created = await Database.create_user(
         user_id, body.user_id.strip(), password_hash, datetime.now(timezone.utc).isoformat())
     if not created:
         raise HTTPException(status_code=409, detail="That user id is already taken.")
     await _start_session(request, response, user_id)
+    await record_login_event(request, user_id, "register")
     return {"user_id": body.user_id.strip()}
 
 
@@ -112,6 +111,7 @@ async def login(request: Request, response: Response, body: AuthBody):
         until = datetime.fromisoformat(user["locked_until"])
         if until > now:
             minutes = max(1, math.ceil((until - now).total_seconds() / 60))
+            await record_login_event(request, user_id, "login_locked")
             raise HTTPException(status_code=429,
                                 detail=f"Too many failed attempts. Try again in {minutes} minute(s).")
 
@@ -127,18 +127,28 @@ async def login(request: Request, response: Response, body: AuthBody):
                 locked_until = (now + timedelta(minutes=auth.LOCKOUT_MINUTES)).isoformat()
                 attempts = 0
             await Database.set_login_state(user_id, attempts, locked_until)
+        # Only real accounts are named in the history, so a password typed into the id box is never stored
+        await record_login_event(request, user_id if user else None, "login_failed")
         raise wrong
 
     if user["failed_attempts"] or user["locked_until"]:
         await Database.set_login_state(user_id, 0, None)
     await Database.purge_expired_sessions(now.isoformat())
+    try:
+        await Database.purge_login_events((now - timedelta(days=settings.LOGIN_HISTORY_DAYS)).isoformat())
+    except Exception:
+        logger.warning("Could not purge old login records")
     await _start_session(request, response, user_id)
+    await record_login_event(request, user_id, "login_ok")
     return {"user_id": user["display_id"]}
 
 
 @router.post("/auth/logout")
 async def logout(request: Request, response: Response):
     token = request.cookies.get(COOKIE_NAME)
+    who = await get_current_user(request)
+    if who:
+        await record_login_event(request, who, "logout")
     if token and Database.connected:
         try:
             await Database.delete_session(auth.hash_token(token))
@@ -158,5 +168,6 @@ async def delete_account(request: Request, response: Response, body: AuthBody):
             auth.verify_password, body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Incorrect password.")
     await Database.delete_user(user_id)
+    await record_login_event(request, user_id, "account_deleted")   # the only trace kept after deletion
     _clear_cookie(request, response)
     return {"deleted": True}
