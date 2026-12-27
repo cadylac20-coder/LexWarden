@@ -4,7 +4,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from app.api.deps import get_current_user, require_user
+from app.api.deps import get_admin, get_current_user, require_user
 from app.config import settings
 from app.db.models import ContractReportDocument, ReportSummary
 from app.db.turso import Database
@@ -62,7 +62,7 @@ async def delete_report(report_id: str, user_id: str = Depends(require_user)):
 @router.post("/export-pdf")
 async def export_pdf(request: Request, report: ContractReportDocument):
     """Turn a report (sent by the page, new or from History) into a downloadable PDF."""
-    if settings.REQUIRE_LOGIN and not await get_current_user(request):
+    if settings.REQUIRE_LOGIN and not (await get_current_user(request) or await get_admin(request)):
         raise HTTPException(status_code=401, detail="Please log in to do that.")
     if len(report.clauses_analyzed) > 200:
         raise HTTPException(status_code=413, detail="Report is too large to export.")
