@@ -10,15 +10,16 @@ LexWarden reads a contract (PDF or Word), works out what kind of document it is 
 
 | Feature | What it does |
 |---|---|
-| **Document profiling** | Detects the document type (Terms of Service, vendor agreement, NDA or other), the parties, the governing law, key figures, and **protections that are missing**. |
-| **Type-specific checklists** | Each document type is reviewed against its own lawyer-style checklist (for example residuals and standard exclusions for NDAs, liability carve-outs and SLAs for vendor agreements). |
-| **Side-aware review** | Choose who you act for (customer, vendor, receiving party, disclosing party), or let it decide automatically. |
+| **Document profiling** | Detects the document type (Terms of Service, vendor agreement, NDA, employment agreement or other), the parties, the governing law, key figures, and **protections that are missing**. |
+| **Type-specific checklists** | Each document type is reviewed against its own lawyer-style checklist (for example residuals and standard exclusions for NDAs, liability carve-outs and SLAs for vendor agreements, notice periods, non-competes and recovery-of-pay clauses for employment agreements). |
+| **Side-aware review** | Choose who you act for (customer, vendor, receiving party, disclosing party, employee, employer), or let it decide automatically. |
 | **Clause-by-clause analysis** | Each clause gets a risk rating (🔴 RED / 🟡 YELLOW / 🟢 GREEN), an issue title, the exact wording that creates the risk (highlighted), a practical impact, and a ready-to-paste suggested revision. |
 | **Who benefits? filter** | Filter clauses by the named party they favour, for example *Favour ApexForge (Provider)*, *Favour User (Customer)* or *Balanced*. |
 | **Approved legal sources** | Looks up reference material **only on websites you approve** (no general web search) and cites the sources it used on each clause. |
 | **Brief contract summary** | A neutral plain-English summary plus an "at a glance" list (purpose, obligations, money, duration, ending the contract, disputes). A **summary-only** mode is available for a quick read. |
 | **PDF export** | Download a formatted report with the summary, overview, every clause, highlighted wording, revisions and sources. Works for new analyses and for reports reopened from History. |
 | **Admin (developer) access** | An optional, separate admin login with a read-only view of every user's saved reviews and a record of every sign-in (time, account, result, IP address, browser). Every review the admin opens is written to an audit log. Off unless you configure it. |
+| **Ask a question** | After a full review, ask plain-English questions such as "What happens if I resign in my second month?". Answers come only from the clauses of that contract, say so plainly when the contract does not cover the point, and link to the clauses they used. Follow-up questions are understood. |
 | **Accounts and History** | Optional login with a user id and password. Logged-in users get every review saved to their account, visible to them and to the service administrator, and can reopen, delete or export them from any device. Guests can still use the tool; their last 20 reviews stay in their own browser. |
 
 ---
@@ -72,6 +73,7 @@ LexWarden/
 │   ├── api/endpoints/
 │   │   ├── uploads.py              # POST /analyze-contract (the review pipeline)
 │   │   ├── reports.py              # A user's saved reports and POST /export-pdf
+│   │   ├── ask.py                  # POST /ask (questions about a reviewed contract)
 │   │   ├── auth.py                 # Sign up, log in, log out, delete account
 │   │   └── admin.py                # Admin login and read-only admin views
 │   ├── api/deps.py                 # Who is making this request? (login cookie check)
@@ -201,15 +203,16 @@ The page and the API share one address, so no CORS or address changes are needed
 
 1. **Drop a PDF or DOCX** onto the upload area.
 2. Choose the options (all default to automatic):
-   - **Document type**: auto-detect, Terms of Service, Vendor / Service agreement, NDA, or other.
-   - **Reviewing on behalf of**: auto, customer / user, vendor / provider, receiving party, or disclosing party.
+   - **Document type**: auto-detect, Terms of Service, Vendor / Service agreement, NDA, Employment agreement, or other.
+   - **Reviewing on behalf of**: auto, customer / user, vendor / provider, receiving party, disclosing party, employee, or employer.
    - **What do you need?**: *Full review + summary*, *Full review only*, or *Summary only (fastest)*.
 3. Click **Analyze**.
 4. Read the results:
    - The **summary card** and **document overview** (parties, governing law, key terms, missing protections).
    - The **WHO BENEFITS?** buttons to filter clauses by the party they favour.
    - **Clause cards**, red first. Click a card to see the flagged wording, why it matters, the practical impact, the suggested revision and the sources consulted.
-5. Click **⬇ Download PDF** for a formatted report. Past reviews can be reopened from the **History** tab and exported too.
+5. Use **💬 Ask a question about this contract** (under the overview) to query the contract. Click one of the suggested questions or type your own. Each answer lists the clauses it is based on, and clicking one jumps to that clause. Questions are not saved with the review.
+6. Click **⬇ Download PDF** for a formatted report. Past reviews can be reopened from the **History** tab and exported too.
 
 **Typical timing:** a few pages usually take 20 to 60 seconds for a full review. *Summary only* is much faster because it skips the per-clause checks.
 
@@ -325,6 +328,7 @@ Interactive documentation is available at `/docs` when the app is running.
 | `GET` | `/api/v1/reports` | The logged-in user's saved reviews (latest 100, as short summaries). Login required. |
 | `GET` | `/api/v1/reports/{id}` | Open one of your own reviews. Login required. |
 | `DELETE` | `/api/v1/reports/{id}` | Delete one of your own reviews. Login required. |
+| `POST` | `/api/v1/ask` | Send a report, a `question` and optional recent `history`. Returns an answer, whether the contract covers it, the clause numbers used and a short caveat. Limited to 30 questions per hour per address (login required only if `REQUIRE_LOGIN=true`). |
 | `POST` | `/api/v1/export-pdf` | Send a report as JSON, receive a PDF (login required only if `REQUIRE_LOGIN=true`). |
 | `GET` | `/api/v1/auth/me` | Who is logged in, plus what the login screen needs. |
 | `POST` | `/api/v1/auth/register` | Create an account (`user_id`, `password`, optional `invite_code`) and log in. |
@@ -339,7 +343,7 @@ Interactive documentation is available at `/docs` when the app is running.
 
 ## Privacy and data handling
 
-- **Contract text is sent to Google Gemini** for analysis. Check Google's current terms for the plan you use. For confidential client contracts, use a plan whose data terms allow it.
+- **Contract text is sent to Google Gemini** for analysis. When you ask a question, the question, the reviewed clauses and your last few questions are sent to Gemini too. Questions and answers are not stored by the app. Check Google's current terms for the plan you use. For confidential client contracts, use a plan whose data terms allow it.
 - **Pinecone** stores the 12 generic safe clauses. For each clause reviewed it receives a numeric embedding vector for lookup, not the clause text.
 - **Tavily** receives only fixed topic phrases from the checklists, for example *"Limitation of liability - Vendor / Services / Supply agreement standard contract clause"*. No contract text is ever sent to the search service, and results are limited to the approved domains.
 - **Turso** stores user accounts (password hashes only) and, for logged-in users, each finished report, which includes clause text and the analysis. Through the app a report is readable by its owner and by the service administrator (if admin access is switched on), and anyone with access to the database itself can read it, so treat the database as confidential. Reviews run by guests are **not** saved on the server.
@@ -353,6 +357,7 @@ Interactive documentation is available at `/docs` when the app is running.
 
 - It is an AI first pass. Always have a lawyer check the contract and the report.
 - It does not cite statutes or case law, by design, to avoid invented citations.
+- Answers to questions use only the clauses that were reviewed (at most the first 40 of a long document). Annexures and policies a contract refers to but does not include cannot be read, and the answer will say so.
 - Only the first 40 clauses of a very long document are reviewed. The summary reads up to about 35 to 40 pages and notes when a document was cut short.
 - Reference sources depend on what the approved websites make available and on the search service. Excerpts may not match your jurisdiction, so check each cited source.
 - Accounts have no password-reset email, no two-factor login and no sharing between users.
