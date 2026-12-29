@@ -913,6 +913,31 @@
     .history-del { background: none; border: 1px solid var(--border-light); color: var(--text-secondary); border-radius: 8px; padding: 5px 9px; cursor: pointer; font-size: 13px; margin-left: 10px; }
     .history-del:hover { color: var(--risk-red); border-color: var(--risk-red); }
     .history-right { display: flex; align-items: center; }
+
+    /* ── Ask a question ── */
+    .ask-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; margin-bottom: 24px; }
+    .ask-card h3 { margin: 0 0 4px; font-size: 15px; color: var(--text-primary); }
+    .ask-sub { margin: 0 0 12px; font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
+    .ask-hint { background: var(--surface); border: 1px dashed var(--border-light); border-radius: 12px; padding: 14px 18px; margin-bottom: 24px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+    .ask-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .ask-chip { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-glow); border-radius: 999px; padding: 6px 13px; font-size: 12.5px; cursor: pointer; font-family: inherit; text-align: left; }
+    .ask-chip:hover { background: var(--accent); color: #fff; }
+    .ask-thread { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+    .ask-thread .q { align-self: flex-end; max-width: 85%; background: var(--accent); color: #fff; border-radius: 14px 14px 2px 14px; padding: 9px 14px; font-size: 13.5px; line-height: 1.5; }
+    .ask-thread .a { align-self: flex-start; max-width: 92%; background: var(--bg); border: 1px solid var(--border-light); border-radius: 14px 14px 14px 2px; padding: 11px 15px; font-size: 13.5px; line-height: 1.65; color: var(--text-primary); }
+    .ask-thread .a.notfound { border-color: var(--risk-yellow); background: var(--risk-yellow-bg); }
+    .ask-thread .a.error { border-color: var(--risk-red); background: var(--risk-red-bg); color: var(--risk-red); }
+    .ask-thread .a.pending { color: var(--text-secondary); font-style: italic; }
+    .a-flag { font-weight: 600; font-size: 12.5px; color: var(--risk-yellow); margin-bottom: 4px; }
+    .a-caveat { margin-top: 8px; font-size: 12.5px; color: var(--text-secondary); }
+    .a-refs { margin-top: 9px; font-size: 12px; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .ask-ref { background: transparent; border: 1px solid var(--border-light); color: var(--accent); border-radius: 6px; padding: 3px 9px; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .ask-ref:hover { border-color: var(--accent); }
+    .ask-row { display: flex; gap: 8px; }
+    .ask-row input { flex: 1; background: var(--bg); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: 8px; padding: 11px 13px; font-size: 14px; font-family: inherit; }
+    .ask-row input:focus { outline: none; border-color: var(--accent); }
+    .clause-card.flash { animation: flashcard 1.6s ease; }
+    @keyframes flashcard { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: none; } }
   </style>
 </head>
 
@@ -987,6 +1012,7 @@
               <option value="terms_of_service">Terms of Service</option>
               <option value="vendor_agreement">Vendor / Service agreement</option>
               <option value="nda">NDA</option>
+              <option value="employment_agreement">Employment agreement</option>
               <option value="other">Other contract</option>
             </select>
           </label>
@@ -997,6 +1023,8 @@
               <option value="provider">Vendor / Service provider</option>
               <option value="recipient">Receiving party (NDA)</option>
               <option value="discloser">Disclosing party (NDA)</option>
+              <option value="employee">Employee</option>
+              <option value="employer">Employer</option>
             </select>
           </label>
           <label class="review-field">What do you need?
@@ -1055,6 +1083,7 @@
         <div id="overallBadge"></div>
         <div id="briefSummary"></div>
         <div id="docOverview"></div>
+        <div id="askPanel"></div>
 
         <div class="stats-row">
           <div class="stat-card stat-red">
@@ -1318,6 +1347,7 @@
 
       renderOverview(data);
       renderFavourFilter(data);
+      renderAsk(data);
 
       const grid = document.getElementById('clausesGrid');
       grid.innerHTML = '';
@@ -1330,12 +1360,12 @@
         </div>`;
       } else if (clauses.length > 0) {
         // Sort: RED first, then YELLOW, then GREEN
-        const sorted = [...clauses].sort((a, b) => {
+        const sorted = clauses.map((clause, i) => ({ clause, i })).sort((a, b) => {
           const order = { RED: 0, YELLOW: 1, GREEN: 2 };
-          return (order[a.risk_level] ?? 3) - (order[b.risk_level] ?? 3);
+          return (order[a.clause.risk_level] ?? 3) - (order[b.clause.risk_level] ?? 3);
         });
 
-        sorted.forEach((clause, idx) => renderClauseCard(clause, idx, grid));
+        sorted.forEach(({ clause, i }, idx) => renderClauseCard(clause, idx, grid, i));
       }
 
       document.getElementById('resultsSection').classList.add('visible');
@@ -1358,6 +1388,105 @@
           <p class="brief-text">${escHtml(data.brief_summary)}</p>
           ${items ? `<ul class="glance-list">${items}</ul>` : ''}
         </div>`;
+    }
+
+    // ── ASK A QUESTION ──
+    const SUGGESTED_QUESTIONS = {
+      employment_agreement: ['What is the notice period, and what happens if I leave early?', 'Can I work for a competitor or start a business after leaving?', 'Can the company change my pay or place of work?', 'What happens to my pay if I resign during probation?'],
+      terms_of_service: ['Can they change the terms or prices without my agreement?', 'How do I cancel, and will I get a refund?', 'What rights do they get over my content and data?', 'Where would a dispute be decided?'],
+      vendor_agreement: ['What happens if the vendor misses the service levels?', 'Who owns what is delivered?', 'How much can each side be liable for?', 'How can we end the contract early?'],
+      nda: ['How long does the confidentiality last?', 'What information is not covered?', 'What must be returned or destroyed when it ends?', 'What happens if there is a breach?'],
+      other: ['What are my main obligations?', 'How can this contract be ended?', 'What are the payment terms?', 'Which clauses are the most one-sided?'],
+    };
+    let askThread = [];
+    let askBusy = false;
+
+    function renderAsk(data) {
+      const el = document.getElementById('askPanel');
+      askThread = []; askBusy = false;
+      if (!(data.clauses_analyzed || []).length) {
+        el.innerHTML = data.overall_status === 'SUMMARY ONLY'
+          ? '<div class="ask-hint">💬 To ask questions about this contract, run a <strong>full review</strong>. Questions are answered from the reviewed clauses.</div>' : '';
+        return;
+      }
+      const chips = (SUGGESTED_QUESTIONS[data.doc_type] || SUGGESTED_QUESTIONS.other)
+        .map(q => `<button type="button" class="ask-chip" data-q="${escHtml(q)}">${escHtml(q)}</button>`).join('');
+      el.innerHTML = `
+        <div class="ask-card">
+          <h3>💬 Ask a question about this contract</h3>
+          <p class="ask-sub">Answers come only from the clauses reviewed on this page. If the contract does not cover something, it will say so. This is not legal advice.</p>
+          <div class="ask-chips">${chips}</div>
+          <div class="ask-thread" id="askThread" aria-live="polite"></div>
+          <form class="ask-row" id="askForm">
+            <input id="askInput" maxlength="500" autocomplete="off" placeholder="e.g. What happens if I resign in my second month?" />
+            <button class="btn-pdf" id="askBtn" type="submit">Ask</button>
+          </form>
+        </div>`;
+      document.getElementById('askForm').addEventListener('submit', e => { e.preventDefault(); askQuestion(document.getElementById('askInput').value); });
+      el.querySelectorAll('.ask-chip').forEach(b => b.addEventListener('click', () => askQuestion(b.dataset.q)));
+    }
+
+    function renderThread() {
+      const box = document.getElementById('askThread');
+      if (!box) return;
+      const clauses = (currentReport && currentReport.clauses_analyzed) || [];
+      box.innerHTML = askThread.map(t => {
+        let a;
+        if (t.error) a = `<div class="a error">${escHtml(t.error)}</div>`;
+        else if (!t.a) a = '<div class="a pending">Reading the clauses…</div>';
+        else {
+          const refs = (t.a.clause_numbers || []).map(n => clauses[n - 1] ? `<button type="button" class="ask-ref" data-cn="${n}">${escHtml(clauses[n - 1].issue_title || ('Clause ' + n))}</button>` : '').join('');
+          a = `<div class="a${t.a.found_in_contract ? '' : ' notfound'}">
+              ${t.a.found_in_contract ? '' : '<div class="a-flag">⚠ The reviewed clauses do not clearly cover this</div>'}
+              <div>${escHtml(t.a.answer).replace(/\n/g, '<br>')}</div>
+              ${t.a.caveat ? `<div class="a-caveat">${escHtml(t.a.caveat)}</div>` : ''}
+              ${refs ? `<div class="a-refs">Based on: ${refs}</div>` : ''}
+            </div>`;
+        }
+        return `<div class="q">${escHtml(t.q)}</div>${a}`;
+      }).join('');
+      box.querySelectorAll('.ask-ref').forEach(b => b.addEventListener('click', () => showClause(b.dataset.cn)));
+      box.lastElementChild && box.lastElementChild.scrollIntoView({ block: 'nearest' });
+    }
+
+    function showClause(n) {
+      const card = document.querySelector(`#clausesGrid .clause-card[data-cn="${n}"]`);
+      if (!card) return;
+      card.style.display = '';   // in case the Who-benefits filter hid it
+      if (!card.classList.contains('expanded')) toggleCard(card);
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+    }
+
+    async function askQuestion(text) {
+      text = (text || '').trim();
+      if (!text || askBusy || !currentReport) return;
+      if (authState.require_login && !authState.logged_in) { openAuth('login', true); return; }
+      askBusy = true;
+      const history = askThread.filter(t => t.a).slice(-4).map(t => ({ q: t.q, a: t.a.answer }));
+      const item = { q: text, a: null, error: null };
+      askThread.push(item);
+      document.getElementById('askInput').value = '';
+      document.getElementById('askBtn').disabled = true;
+      renderThread();
+      try {
+        const res = await fetch(`${API_BASE}/ask`, {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ report: currentReport, question: text, history }),
+        });
+        let data = {}; try { data = await res.json(); } catch {}
+        if (!res.ok) {
+          if (res.status === 401) { authState.logged_in = false; renderAuthArea(); openAuth('login', authState.require_login); }
+          throw new Error(typeof data.detail === 'string' ? data.detail : `Something went wrong (status ${res.status}).`);
+        }
+        item.a = data;
+      } catch (err) {
+        item.error = err.message || 'Could not get an answer.';
+      } finally {
+        askBusy = false;
+        const btn = document.getElementById('askBtn'); if (btn) btn.disabled = false;
+        renderThread();
+      }
     }
 
     // ── WHO BENEFITS FILTER ──
@@ -1406,7 +1535,7 @@
         </div>`;
     }
 
-    function renderClauseCard(clause, idx, container) {
+    function renderClauseCard(clause, idx, container, origIdx) {
       const preview = (clause.scanned_clause || '').substring(0, 80) + '…';
       const simScore = clause.similarity_score != null
         ? `<span class="similarity-chip" title="Cosine similarity vs. generic reference clause">ref ${(clause.similarity_score * 100).toFixed(0)}%</span>`
@@ -1447,6 +1576,7 @@
       const card = document.createElement('div');
       card.className = `clause-card risk-${escHtml(clause.risk_level)}`;
       card.dataset.favours = clause.favours || '';
+      card.dataset.cn = (origIdx ?? idx) + 1;   // clause number in document order (answers refer to it)
       card.innerHTML = `
         <div class="clause-card-header" onclick="toggleCard(this.parentElement)" role="button" tabindex="0" aria-expanded="false">
           <div class="clause-left">
