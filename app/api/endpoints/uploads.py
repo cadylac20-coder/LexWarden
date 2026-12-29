@@ -9,7 +9,7 @@ from app.services.llm_service import LLMService, NON_SUBSTANTIVE, MAX_PROFILE_CH
 from app.api.deps import get_current_user
 from app.config import settings
 from app.services import reference_service
-from app.data.playbooks import PLAYBOOKS
+from app.data.playbooks import PERSPECTIVES, PLAYBOOKS
 from app.db.turso import Database
 from app.db.models import ContractReportDocument, ClauseReport
 
@@ -19,9 +19,9 @@ limiter = Limiter(key_func=get_remote_address)
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx"}
 MAX_CLAUSES = 40      # keeps one request fast enough for Render
-CONCURRENCY = 4       # clauses analysed at the same time
-VALID_DOC_TYPES = {"auto", "terms_of_service", "vendor_agreement", "nda", "other"}
-VALID_PERSPECTIVES = {"auto", "customer", "provider", "recipient", "discloser"}
+CONCURRENCY = 4       # requests running at the same time
+VALID_DOC_TYPES = {"auto", *PLAYBOOKS}
+VALID_PERSPECTIVES = {"auto", *PERSPECTIVES}
 VALID_OUTPUTS = {"review_and_summary", "review", "summary"}
 
 def get_vector_service() -> VectorService:
@@ -129,8 +129,11 @@ async def analyze_contract(
                 detail="No readable legal clauses could be parsed from the document."
             )
 
+        notice = None
         if len(chunks) > MAX_CLAUSES:
             logger.warning(f"{len(chunks)} clauses found; analysing the first {MAX_CLAUSES}.")
+            notice = (f"This document has {len(chunks)} clauses. Only the first {MAX_CLAUSES} were reviewed, "
+                      f"so anything after that point has not been checked.")
             chunks = chunks[:MAX_CLAUSES]
 
         semaphore = asyncio.Semaphore(CONCURRENCY)
@@ -163,10 +166,10 @@ async def analyze_contract(
             references = []
         refs_by_id = {r["id"]: r for r in references}
 
-        # Stage 2: review each clause in the context of that profile (in parallel, order kept)
-        def analyse(chunk: str, baseline: tuple) -> ClauseReport:
-            safe_baseline, similarity_score = baseline
-            a = llm_service.assess_clause_risk(chunk, safe_baseline, profile, perspective, references)
+        # Stage 2: review the clauses in the context of that profile.
+        # Several clauses go into ONE Gemini request, so a long contract needs only a handful of requests
+        # (the free plan allows just 15 per minute). Results are put back in document order.
+        def to_report(chunk: str, baseline: tuple, a) -> ClauseReport:
             cited, seen_urls = [], set()
             for sid in a.sources_used:
                 r = refs_by_id.get(sid)
@@ -178,7 +181,7 @@ async def analyze_contract(
                 risk_level=a.risk_level,
                 explanation=a.explanation,
                 suggested_revision=a.suggested_revision,
-                similarity_score=similarity_score,
+                similarity_score=baseline[1],
                 issue_title=a.issue_title,
                 problematic_text=a.problematic_text,
                 who_it_favours=a.who_it_favours,
@@ -187,7 +190,23 @@ async def analyze_contract(
                 practical_impact=a.practical_impact,
             )
 
-        results = await asyncio.gather(*(limited(analyse, c, b) for c, b in zip(chunks, baselines)))
+        size = max(1, settings.CLAUSES_PER_REQUEST)
+        groups = [list(range(i, min(i + size, len(chunks)))) for i in range(0, len(chunks), size)]
+
+        def review_group(indexes: list) -> list:
+            items = [(chunks[i], baselines[i][0]) for i in indexes]
+            got = llm_service.assess_clauses_batch(items, profile, perspective, references)
+            reports = []
+            for n, i in enumerate(indexes, 1):
+                a = got.get(n)
+                if a is None:   # the AI skipped this one: review it on its own
+                    logger.warning(f"Clause {i + 1} missing from batch result; reviewing it separately.")
+                    a = llm_service.assess_clause_risk(chunks[i], baselines[i][0], profile, perspective, references)
+                reports.append(to_report(chunks[i], baselines[i], a))
+            return reports
+
+        grouped = await asyncio.gather(*(limited(review_group, g) for g in groups))
+        results = [r for g in grouped for r in g]
         # Drop page headers, titles and bare headings the AI flagged as non-substantive
         analyzed_clauses = [r for r in results if (r.issue_title or "").strip().lower() != NON_SUBSTANTIVE.lower()]
         if not analyzed_clauses:
@@ -198,6 +217,7 @@ async def analyze_contract(
             filename=filename,
             overall_status="RISKY (RED FLAGS)" if has_red_flags else "COMPLIANT",
             clauses_analyzed=analyzed_clauses,
+            notice=notice,
             **_profile_fields(profile, raw_text),
         )
         await _save_report(report_doc, user_id)
