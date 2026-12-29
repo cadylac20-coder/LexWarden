@@ -938,6 +938,16 @@
     .ask-row input:focus { outline: none; border-color: var(--accent); }
     .clause-card.flash { animation: flashcard 1.6s ease; }
     @keyframes flashcard { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: none; } }
+
+    /* ── Negotiation emails ── */
+    .negotiate-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; background: var(--risk-red-bg); border: 1px solid rgba(230,59,59,0.35); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; font-size: 13.5px; line-height: 1.5; color: var(--text-primary); }
+    .btn-negotiate { margin-top: 2px; }
+    .email-card { width: min(660px, 100%); max-height: 92vh; overflow-y: auto; }
+    .email-tools { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+    .email-tools .review-field { margin: 0; min-width: 210px; }
+    .auth-field textarea { background: var(--bg); color: var(--text-primary); border: 1px solid var(--border-light); border-radius: 8px; padding: 11px 12px; font-size: 13.5px; font-family: inherit; line-height: 1.6; resize: vertical; }
+    .auth-field textarea:focus { outline: none; border-color: var(--accent); }
+    .email-actions { display: flex; gap: 8px; flex-wrap: wrap; }
   </style>
 </head>
 
@@ -1100,6 +1110,7 @@
           </div>
         </div>
 
+        <div id="negotiateBar"></div>
         <div class="favour-filter" id="favourFilter"></div>
         <div class="clauses-grid" id="clausesGrid"></div>
       </div>
@@ -1141,6 +1152,34 @@
       <button class="btn-pdf auth-submit" id="authSubmit" type="submit">Log in</button>
       <p class="auth-note" id="authNote"></p>
     </form>
+  </div>
+
+  
+  <!-- ── DRAFT EMAIL WINDOW ── -->
+  <div class="modal-overlay" id="emailModal" role="dialog" aria-modal="true" aria-labelledby="emailTitle">
+    <div class="modal-card email-card">
+      <button type="button" class="modal-close" aria-label="Close" onclick="closeEmail()">✕</button>
+      <h2 id="emailTitle">Draft email</h2>
+      <p class="auth-sub" id="emailSub"></p>
+      <div class="email-tools">
+        <label class="review-field">Tone
+          <select id="emailTone">
+            <option value="polite">Polite and flexible</option>
+            <option value="firm">Firm but courteous</option>
+          </select>
+        </label>
+        <button type="button" class="btn-ghost" id="emailRegen">↻ Write it again</button>
+      </div>
+      <label class="auth-field">Subject<input id="emailSubject" maxlength="200" /></label>
+      <label class="auth-field">Email<textarea id="emailBody" rows="13"></textarea></label>
+      <div class="auth-error" id="emailError" role="alert"></div>
+      <div class="email-actions">
+        <button class="btn-pdf" id="emailCopy" type="button">Copy email</button>
+        <button class="btn-ghost" id="emailMail" type="button">Open in email app</button>
+        <button class="btn-ghost" id="emailCopySubject" type="button">Copy subject</button>
+      </div>
+      <p class="auth-note">This is only a draft. Read and edit it before sending, and replace [Recipient name] and [Your name]. It is not legal advice.</p>
+    </div>
   </div>
 
   <script>
@@ -1348,6 +1387,7 @@
       renderOverview(data);
       renderFavourFilter(data);
       renderAsk(data);
+      renderNegotiateBar(data);
 
       const grid = document.getElementById('clausesGrid');
       grid.innerHTML = '';
@@ -1388,6 +1428,83 @@
           <p class="brief-text">${escHtml(data.brief_summary)}</p>
           ${items ? `<ul class="glance-list">${items}</ul>` : ''}
         </div>`;
+    }
+
+    // ── NEGOTIATION EMAILS ──
+    const MAX_EMAIL_CLAUSES = 8;
+    let emailState = { numbers: [], busy: false };
+
+    function renderNegotiateBar(data) {
+      closeEmail();
+      const el = document.getElementById('negotiateBar');
+      const reds = (data.clauses_analyzed || []).map((c, i) => ({ c, n: i + 1 })).filter(x => x.c.risk_level === 'RED').map(x => x.n);
+      if (!reds.length) { el.innerHTML = ''; return; }
+      const use = reds.slice(0, MAX_EMAIL_CLAUSES);
+      const label = reds.length === 1 ? 'Draft an email about the red clause'
+        : reds.length > MAX_EMAIL_CLAUSES ? `Draft one email about the first ${MAX_EMAIL_CLAUSES} of ${reds.length} red clauses`
+        : `Draft one email about all ${reds.length} red clauses`;
+      el.innerHTML = `<div class="negotiate-box"><span>✍ Ready to negotiate? Get a short, polite email asking the other side to change the risky clauses. You can also draft one for a single clause from its card.</span><button type="button" class="btn-pdf" id="negotiateAllBtn">✉ ${escHtml(label)}</button></div>`;
+      document.getElementById('negotiateAllBtn').addEventListener('click', () => openEmail(use));
+    }
+
+    function openEmail(numbers) {
+      if (!currentReport || !numbers.length) return;
+      if (authState.require_login && !authState.logged_in) { openAuth('login', true); return; }
+      emailState.numbers = numbers;
+      const titles = numbers.map(n => ((currentReport.clauses_analyzed || [])[n - 1] || {}).issue_title || ('Clause ' + n));
+      document.getElementById('emailTitle').textContent = numbers.length === 1 ? 'Draft email to ask for a change' : `Draft email about ${numbers.length} clauses`;
+      document.getElementById('emailSub').textContent = titles.join(' · ');
+      document.getElementById('emailModal').classList.add('open');
+      draftEmail();
+    }
+
+    function closeEmail() { document.getElementById('emailModal').classList.remove('open'); }
+
+    async function draftEmail() {
+      if (emailState.busy) return;
+      emailState.busy = true;
+      const subj = document.getElementById('emailSubject'), body = document.getElementById('emailBody'), err = document.getElementById('emailError');
+      const controls = ['emailRegen', 'emailCopy', 'emailMail', 'emailCopySubject', 'emailTone'].map(id => document.getElementById(id));
+      err.textContent = ''; subj.value = ''; body.value = ''; subj.placeholder = 'Drafting…'; body.placeholder = 'Writing a short, polite email…';
+      controls.forEach(c => c.disabled = true);
+      try {
+        const res = await fetch(`${API_BASE}/negotiate`, {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ report: currentReport, clause_numbers: emailState.numbers, tone: document.getElementById('emailTone').value }),
+        });
+        let data = {}; try { data = await res.json(); } catch {}
+        if (!res.ok) {
+          if (res.status === 401) { authState.logged_in = false; renderAuthArea(); closeEmail(); openAuth('login', authState.require_login); }
+          throw new Error(typeof data.detail === 'string' ? data.detail : `Something went wrong (status ${res.status}).`);
+        }
+        subj.value = data.subject || ''; body.value = data.body || '';
+      } catch (e) {
+        err.textContent = e.message || 'Could not draft the email.';
+      } finally {
+        emailState.busy = false; subj.placeholder = ''; body.placeholder = '';
+        controls.forEach(c => c.disabled = false);
+      }
+    }
+
+    async function copyText(text, btn, doneLabel) {
+      const label = btn.textContent;
+      try {
+        if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+        else { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+        btn.textContent = doneLabel;
+      } catch { btn.textContent = 'Could not copy'; }
+      setTimeout(() => { btn.textContent = label; }, 1600);
+    }
+
+    function openMailApp() {
+      const subject = document.getElementById('emailSubject').value.trim();
+      const body = document.getElementById('emailBody').value;
+      const err = document.getElementById('emailError');
+      if (!body.trim()) return;
+      const url = 'mailto:?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body.replace(/\r?\n/g, '\r\n'));
+      if (url.length > 1900) { err.textContent = 'This email is too long to open automatically. Use "Copy email" and paste it into your mail app.'; return; }
+      err.textContent = '';
+      const a = document.createElement('a'); a.href = url; document.body.appendChild(a); a.click(); a.remove();
     }
 
     // ── ASK A QUESTION ──
@@ -1573,6 +1690,7 @@
             <ul class="ref-list">${refs.map(r => `<li><a href="${escHtml(r.url)}" target="_blank" rel="noopener noreferrer">${escHtml(r.title)}</a> <span class="ref-domain">${escHtml(r.domain || '')}</span></li>`).join('')}</ul>
           </div>` : '';
 
+      const clauseNo = (origIdx ?? idx) + 1;
       const card = document.createElement('div');
       card.className = `clause-card risk-${escHtml(clause.risk_level)}`;
       card.dataset.favours = clause.favours || '';
@@ -1609,9 +1727,16 @@
             <div class="detail-label">Suggested revision</div>
             <div class="revision-text">${escHtml(clause.suggested_revision)}</div>
           </div>` : ''}
+          ${clause.risk_level !== 'GREEN' ? `
+          <div class="detail-section">
+            <button type="button" class="btn-ghost btn-negotiate" data-n="${clauseNo}">✉ Draft an email asking for this change</button>
+          </div>` : ''}
           ${refsHtml}
         </div>
       `;
+
+      const negBtn = card.querySelector('.btn-negotiate');
+      if (negBtn) negBtn.addEventListener('click', ev => { ev.stopPropagation(); openEmail([clauseNo]); });
 
       card.querySelector('.clause-card-header').addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') toggleCard(card);
@@ -1967,8 +2092,14 @@
     checkHealth();
     document.getElementById('authForm').addEventListener('submit', submitAuth);
     document.querySelectorAll('#authTabs button').forEach(b => b.addEventListener('click', () => setAuthMode(b.dataset.mode)));
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAuth(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeAuth(); closeEmail(); } });
     refreshAuth();
+    document.getElementById('emailRegen').addEventListener('click', draftEmail);
+    document.getElementById('emailTone').addEventListener('change', draftEmail);
+    document.getElementById('emailCopy').addEventListener('click', e => copyText(document.getElementById('emailSubject').value.trim() + '\n\n' + document.getElementById('emailBody').value, e.currentTarget, 'Copied ✓'));
+    document.getElementById('emailCopySubject').addEventListener('click', e => copyText(document.getElementById('emailSubject').value.trim(), e.currentTarget, 'Copied ✓'));
+    document.getElementById('emailMail').addEventListener('click', openMailApp);
+    document.getElementById('emailModal').addEventListener('click', e => { if (e.target.id === 'emailModal') closeEmail(); });
   </script>
 </body>
 </html>
