@@ -12,6 +12,8 @@ PERSPECTIVES = {
     "provider": "the Vendor / Service provider (the party supplying the service or who drafted the terms)",
     "recipient": "the Receiving Party (the party who receives the other side's confidential information)",
     "discloser": "the Disclosing Party (the party who shares its confidential information)",
+    "employee": "the Employee (the individual being hired)",
+    "employer": "the Employer (the company hiring the individual)",
 }
 
 PLAYBOOKS = {
@@ -65,6 +67,28 @@ PLAYBOOKS = {
             "Remedies: injunctive relief, indemnity, liquidated damages, attorneys' fees, any one-sided remedy.",
             "Hidden restrictive covenants: non-solicit, non-compete, standstill or exclusivity buried inside the NDA.",
             "Boilerplate: governing law, venue, assignment, entire agreement, counterparts.",
+        ],
+    },
+    "employment_agreement": {
+        "label": "Employment agreement / appointment letter",
+        "checks": [
+            "Notice period and termination: length of notice for each side, whether the company can pay in lieu while the employee cannot, shortfall recovery, and whether the notice can be extended or run alongside leave.",
+            "Termination without notice: how 'cause' is defined and whether it rests on the company's own opinion; vague grounds such as 'any act adverse to the company's interests'; whether salary or benefits are forfeited.",
+            "Probation: length, whether the company can extend it at will, and what protection applies during it.",
+            "Post-employment restrictions: non-compete and non-solicit scope, duration and territory. Enforceability varies a great deal between countries (some, including India, restrict post-employment non-competes), so flag this for a lawyer to confirm.",
+            "Liquidated damages and recovery of money: fixed penalties, repayment of salary or benefits on resignation or on a failed background check, bonus or training clawbacks, and deductions from pay or set-off against dues.",
+            "Pay and benefits: right to change salary components, discretionary benefits, withheld pay when notice is not served, confidentiality of pay, and whether increments are guaranteed or purely discretionary.",
+            "Place of work, transfers and remote work: transfer rights, who bears remote-working costs, and the duty to be available.",
+            "Working hours: overtime, weekend or holiday work, travel outside hours, and duties outside the job description.",
+            "Exclusivity and moonlighting: a ban on any other work, paid or unpaid, and whether permission can be refused without reason.",
+            "Confidentiality and inventions: scope and duration of confidentiality, ownership of what the employee creates (including outside work hours), and whether the separate agreement referred to is shown up front.",
+            "Employee indemnity and liability: broad indemnities, liability 'in the opinion of the company', and no matching duty on the company.",
+            "Background checks and conditions: verification by the company or its clients, termination and refund of pay if results differ, medical examinations, and indemnity for missing relieving letters.",
+            "Personal data and consent: breadth of consent, sharing with clients and third parties, use of photos or credentials in marketing even after leaving, and the ability to withdraw consent.",
+            "Dispute resolution: arbitration terms, who appoints the arbitrator, venue, and any clause making the employer's CEO or nominee the final decision-maker.",
+            "Policies and changes: terms that may be changed by the company alone, incorporation of handbooks or policies not provided, and whether the employee has had a copy.",
+            "Exit documents: conditions for issuing relieving, service or experience letters, final settlement timing, and return of company property.",
+            "Non-disparagement and conduct: how broad the restriction is, its duration, and whether it carves out truthful statements to authorities, in legal proceedings and protected disclosures.",
         ],
     },
     "other": {
