@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
-from app.api.endpoints import uploads, reports, auth, admin, ask
+from app.api.endpoints import uploads, reports, auth, admin, ask, negotiate
 from app.db.turso import Database
 from app.services import seed_service, reference_service
 import asyncio
@@ -65,6 +65,7 @@ app.include_router(reports.router, prefix="/api/v1", tags=["Reports"])
 app.include_router(auth.router, prefix="/api/v1", tags=["Accounts"])
 app.include_router(admin.router, prefix="/api/v1", tags=["Admin"])
 app.include_router(ask.router, prefix="/api/v1", tags=["Ask"])
+app.include_router(negotiate.router, prefix="/api/v1", tags=["Negotiate"])
 
 @app.get("/healthz", tags=["Diagnostics"])
 def health_check():
