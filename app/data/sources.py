@@ -24,6 +24,7 @@ EXTRA_DOMAINS_BY_TYPE = {
     "terms_of_service": ["ftc.gov", "gdpr-info.eu"],   # consumer-protection guidance, data-protection text
     "vendor_agreement": ["sec.gov"],                    # real executed agreements filed as EDGAR exhibits
     "nda": ["sec.gov"],
+    "employment_agreement": ["sec.gov"],   # real executive employment agreements filed as EDGAR exhibits. For other countries add their labour-law sites, e.g. "indiacode.nic.in"
     "other": [],
 }
 
